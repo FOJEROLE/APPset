@@ -15,9 +15,18 @@ Dépôt de développement de la plateforme éducative **Faro School**.
 
 ```
 APPset/
-├── CLAUDE.md          # Instructions pour Claude Code
-├── README.md          # Documentation du projet
-└── apps/              # Applications (à créer selon les besoins)
+├── CLAUDE.md                 # Instructions pour Claude Code
+├── README.md                 # Documentation du projet (Task 11)
+├── package.json              # Root monorepo
+├── pnpm-workspace.yaml       # Workspaces pnpm
+├── turbo.json                # Config Turborepo
+├── tsconfig.base.json        # Config TypeScript partagée
+├── docs/                     # Design specs, plans, ADR, runbooks
+├── infra/                    # Docker local, Terraform, Helm
+├── scripts/                  # Scripts utilitaires
+├── apps/                     # Frontend et autres apps (Next.js)
+├── packages/                 # Packages partagés (types, utils)
+└── services/                 # Microservices backend (NestJS)
 ```
 
 ## Rôle de Claude
@@ -58,9 +67,11 @@ La sécurité est **non négociable** et doit être intégrée à chaque couche 
 - Écrire des tests pour chaque fonctionnalité significative
 - Appliquer les principes de secure coding dès la conception
 
-### Organisation
-- Chaque application ou expérimentation a son propre dossier sous `apps/`
-- Documenter chaque app avec un README local
+### Organisation (monorepo Turborepo)
+- `apps/` : applications (frontend Next.js, outils en apps)
+- `packages/` : packages partagés entre services (types, utilitaires, configs)
+- `services/` : microservices backend (NestJS, hexagonal architecture)
+- Chaque app/package/service a son propre README local
 
 ## Commandes utiles
 
@@ -69,8 +80,15 @@ La sécurité est **non négociable** et doit être intégrée à chaque couche 
 git status
 git log --oneline -10
 
-# Nouvelle application
-mkdir -p apps/<nom-app>
+# Monorepo
+pnpm install              # Installe toutes les dépendances
+pnpm build                # Build tous les workspaces
+pnpm test                 # Exécute tous les tests
+pnpm lint                 # Lint + format check
+
+# Infra locale (dès Task 7)
+make dev                  # Démarre Postgres + NATS + Redis + MinIO
+make down                 # Arrête l'infra
 ```
 
 ## Notes

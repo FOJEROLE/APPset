@@ -1,0 +1,66 @@
+# Dépendances
+node_modules/
+vendor/
+.venv/
+venv/
+env/
+__pycache__/
+*.pyc
+.pnp.*
+.yarn/cache/
+
+# Build & output
+dist/
+build/
+out/
+*.egg-info/
+*.whl
+
+# Secrets & environnement — JAMAIS dans le dépôt
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+credentials.json
+serviceAccountKey.json
+secrets/
+
+# IDE
+.vscode/settings.json
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Tests & couverture
+coverage/
+.nyc_output/
+*.lcov
+.pytest_cache/
+
+# OS
+.DS_Store
+desktop.ini
+ehthumbs.db
+
+# Docker (fichiers locaux sensibles)
+docker-compose.override.yml
+.docker/
+
+# Divers
+*.tmp
+*.bak
+*.orig
+.cache/

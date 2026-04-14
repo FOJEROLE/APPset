@@ -39,14 +39,14 @@ Les plateformes éducatives actuelles sont soit **vieillissantes** (Pronote, Moo
 
 ### 1.3 Ce qui nous différencie
 
-| Dimension | Concurrents | Notre plateforme |
-|---|---|---|
-| **UX** | Fonctionnelle mais austère | Moderne, captivante, mobile-first |
-| **Sécurité** | Superficielle (TLS + auth) | Defense in depth à 11 couches, RLS, Zero Trust interne |
-| **Architecture** | Monolithique, fermée | Cellulaire, microservices, API-first |
-| **Extensibilité** | Plugins limités, coûteux | Écosystème d'intégrations ouvert (V2) |
-| **Coût d'adoption** | Licence par élève, lock-in | SaaS multi-tenant, option self-hosted V2 |
-| **Conformité** | RGPD a posteriori | RGPD by design, audit trail immuable |
+| Dimension           | Concurrents                | Notre plateforme                                       |
+| ------------------- | -------------------------- | ------------------------------------------------------ |
+| **UX**              | Fonctionnelle mais austère | Moderne, captivante, mobile-first                      |
+| **Sécurité**        | Superficielle (TLS + auth) | Defense in depth à 11 couches, RLS, Zero Trust interne |
+| **Architecture**    | Monolithique, fermée       | Cellulaire, microservices, API-first                   |
+| **Extensibilité**   | Plugins limités, coûteux   | Écosystème d'intégrations ouvert (V2)                  |
+| **Coût d'adoption** | Licence par élève, lock-in | SaaS multi-tenant, option self-hosted V2               |
+| **Conformité**      | RGPD a posteriori          | RGPD by design, audit trail immuable                   |
 
 ### 1.4 Principes directeurs
 
@@ -142,17 +142,17 @@ Chaque cellule est un **déploiement complet et autonome**. Les cellules ne comm
 
 ### 3.3 Composants transverses
 
-| Composant | Rôle | HA | Stack |
-|---|---|---|---|
-| CDN + WAF | Protection edge | Oui (externe) | Cloudflare |
-| L4 Load Balancer | Répartition vers Gateway | Oui | Cloud LB / HAProxy |
-| API Gateway | Point d'entrée, auth, rate limit | 3+ instances | Kong / Traefik |
-| Control Plane | Gestion tenants, billing, scheduler | 3+ instances | NestJS |
-| Cell Router | Lookup tenant→cell | Stateless | NestJS + Redis cache + PG |
-| Cell Scheduler | Placement des tenants | Inclus dans Control Plane | NestJS |
-| Provisioning Saga | Orchestration onboarding | State machine | NestJS |
-| Secrets | SOPS+K8s (V1), Vault (V2) | Selon env | — |
-| Observabilité | Traces/metrics/logs | Oui | Grafana stack |
+| Composant         | Rôle                                | HA                        | Stack                     |
+| ----------------- | ----------------------------------- | ------------------------- | ------------------------- |
+| CDN + WAF         | Protection edge                     | Oui (externe)             | Cloudflare                |
+| L4 Load Balancer  | Répartition vers Gateway            | Oui                       | Cloud LB / HAProxy        |
+| API Gateway       | Point d'entrée, auth, rate limit    | 3+ instances              | Kong / Traefik            |
+| Control Plane     | Gestion tenants, billing, scheduler | 3+ instances              | NestJS                    |
+| Cell Router       | Lookup tenant→cell                  | Stateless                 | NestJS + Redis cache + PG |
+| Cell Scheduler    | Placement des tenants               | Inclus dans Control Plane | NestJS                    |
+| Provisioning Saga | Orchestration onboarding            | State machine             | NestJS                    |
+| Secrets           | SOPS+K8s (V1), Vault (V2)           | Selon env                 | —                         |
+| Observabilité     | Traces/metrics/logs                 | Oui                       | Grafana stack             |
 
 ---
 
@@ -160,25 +160,25 @@ Chaque cellule est un **déploiement complet et autonome**. Les cellules ne comm
 
 ### 4.1 Services de domaine
 
-| Service | Responsabilité | Événements publiés |
-|---|---|---|
-| identity-svc | Utilisateurs, auth, rôles, permissions | `user.created`, `user.updated`, `user.deactivated` |
-| tenancy-svc | Tenant, calendrier, classes | `tenant.configured`, `year.opened`, `term.closed` |
-| people-svc | Élèves, enseignants, parents, liens | `student.enrolled`, `teacher.assigned`, `student.class_changed` |
-| schedule-svc | Emplois du temps, salles, matières | `schedule.published`, `class.cancelled` |
-| grades-svc | Notes, évaluations, bulletins | `grade.recorded`, `report_card.published` |
-| attendance-svc | Absences, retards, justifications | `absence.recorded`, `absence.justified` |
-| messaging-svc | Messagerie, annonces | `message.sent`, `announcement.published` |
-| coursework-svc | Cahier de textes, devoirs | `homework.assigned`, `submission.received` |
+| Service        | Responsabilité                         | Événements publiés                                              |
+| -------------- | -------------------------------------- | --------------------------------------------------------------- |
+| identity-svc   | Utilisateurs, auth, rôles, permissions | `user.created`, `user.updated`, `user.deactivated`              |
+| tenancy-svc    | Tenant, calendrier, classes            | `tenant.configured`, `year.opened`, `term.closed`               |
+| people-svc     | Élèves, enseignants, parents, liens    | `student.enrolled`, `teacher.assigned`, `student.class_changed` |
+| schedule-svc   | Emplois du temps, salles, matières     | `schedule.published`, `class.cancelled`                         |
+| grades-svc     | Notes, évaluations, bulletins          | `grade.recorded`, `report_card.published`                       |
+| attendance-svc | Absences, retards, justifications      | `absence.recorded`, `absence.justified`                         |
+| messaging-svc  | Messagerie, annonces                   | `message.sent`, `announcement.published`                        |
+| coursework-svc | Cahier de textes, devoirs              | `homework.assigned`, `submission.received`                      |
 
 ### 4.2 Services transverses
 
-| Service | Responsabilité |
-|---|---|
-| files-svc | Upload/download S3, signed URLs, antivirus, policy d'accès |
-| audit-svc | Event sourcing — consomme tous les événements, log immuable |
-| notifications-svc | Consomme événements, envoie push/email/SMS via providers |
-| reporting-svc | CQRS read model pour rapports agrégés |
+| Service           | Responsabilité                                              |
+| ----------------- | ----------------------------------------------------------- |
+| files-svc         | Upload/download S3, signed URLs, antivirus, policy d'accès  |
+| audit-svc         | Event sourcing — consomme tous les événements, log immuable |
+| notifications-svc | Consomme événements, envoie push/email/SMS via providers    |
+| reporting-svc     | CQRS read model pour rapports agrégés                       |
 
 ### 4.3 Communication inter-services
 
@@ -235,6 +235,7 @@ Chaque cellule est un **déploiement complet et autonome**. Les cellules ne comm
 7. Consumers async : notifications-svc, audit-svc, reporting-svc
 
 **Invariants de sécurité** :
+
 - Gateway : JWT signature + expiration + audience + tenant match
 - grades-svc : guards RBAC (prof autorisé pour cette classe/matière)
 - PostgreSQL : RLS filtre par `tenant_id` (défense ultime)
@@ -254,16 +255,16 @@ PDF généré avec watermark statique (nom élève + date) au moment de `report_
 
 ## 6. Patterns transverses
 
-| Pattern | Usage |
-|---|---|
-| **Outbox** | Publication fiable des événements après écriture DB |
-| **Saga avec compensation** | Opérations multi-services (onboarding, inscriptions) |
-| **Circuit breaker** | Tous les appels synchrones inter-services |
-| **CQRS** | reporting-svc (read model séparé) |
-| **Rate limiting** | API Gateway (IP, user, tenant) |
-| **Idempotency key** | Toute API d'écriture (header `Idempotency-Key`, Redis SETEX 24h) |
-| **Event versioning** | Champ `version` dans les schemas NATS, consumers multi-version |
-| **Projection idempotente** | Consumers d'événements stockent `last_seq` par agrégat |
+| Pattern                    | Usage                                                            |
+| -------------------------- | ---------------------------------------------------------------- |
+| **Outbox**                 | Publication fiable des événements après écriture DB              |
+| **Saga avec compensation** | Opérations multi-services (onboarding, inscriptions)             |
+| **Circuit breaker**        | Tous les appels synchrones inter-services                        |
+| **CQRS**                   | reporting-svc (read model séparé)                                |
+| **Rate limiting**          | API Gateway (IP, user, tenant)                                   |
+| **Idempotency key**        | Toute API d'écriture (header `Idempotency-Key`, Redis SETEX 24h) |
+| **Event versioning**       | Champ `version` dans les schemas NATS, consumers multi-version   |
+| **Projection idempotente** | Consumers d'événements stockent `last_seq` par agrégat           |
 
 ---
 
@@ -291,18 +292,18 @@ PDF généré avec watermark statique (nom élève + date) au moment de `report_
 
 ### 7.3 Menaces & mitigations
 
-| Menace | Mitigations |
-|---|---|
-| DDoS | CDN + rate limiting gateway |
-| SQL injection | WAF + ORM paramétré + RLS |
-| XSS | Validation + CSP + sanitization |
-| CSRF | Tokens + SameSite cookies |
-| Fuite cross-tenant | RLS + tenant guards + isolation cellulaire |
+| Menace                 | Mitigations                                           |
+| ---------------------- | ----------------------------------------------------- |
+| DDoS                   | CDN + rate limiting gateway                           |
+| SQL injection          | WAF + ORM paramétré + RLS                             |
+| XSS                    | Validation + CSP + sanitization                       |
+| CSRF                   | Tokens + SameSite cookies                             |
+| Fuite cross-tenant     | RLS + tenant guards + isolation cellulaire            |
 | Compromis d'un service | mTLS SPIFFE + least privilege DB + secrets dynamiques |
-| Vol de credentials | MFA + rotation auto + TTL court JWT + refresh rotatif |
-| Exfiltration massive | Anomaly detection + rate limiting + watermark |
-| Supply chain | Dependabot + npm audit + SBOM + lock files |
-| Insider threat | Audit immuable + deux yeux + RBAC granulaire |
+| Vol de credentials     | MFA + rotation auto + TTL court JWT + refresh rotatif |
+| Exfiltration massive   | Anomaly detection + rate limiting + watermark         |
+| Supply chain           | Dependabot + npm audit + SBOM + lock files            |
+| Insider threat         | Audit immuable + deux yeux + RBAC granulaire          |
 
 ---
 
@@ -310,13 +311,13 @@ PDF généré avec watermark statique (nom élève + date) au moment de `report_
 
 ### 8.1 Classification
 
-| Type | Exemple | Réponse |
-|---|---|---|
-| Validation (4xx) | Note > 20 | Erreur structurée, pas de retry |
-| Autorisation (401/403) | JWT expiré | Message clair, redirect login |
-| Conflit métier (409) | Note déjà saisie | Idempotency key ou message business |
-| Transitoire (5xx) | Service aval down | Retry + circuit breaker |
-| Permanente (5xx) | Bug | Log + alert + DLQ + investigation |
+| Type                   | Exemple           | Réponse                             |
+| ---------------------- | ----------------- | ----------------------------------- |
+| Validation (4xx)       | Note > 20         | Erreur structurée, pas de retry     |
+| Autorisation (401/403) | JWT expiré        | Message clair, redirect login       |
+| Conflit métier (409)   | Note déjà saisie  | Idempotency key ou message business |
+| Transitoire (5xx)      | Service aval down | Retry + circuit breaker             |
+| Permanente (5xx)       | Bug               | Log + alert + DLQ + investigation   |
 
 ### 8.2 Format d'erreur (RFC 7807 Problem Details)
 
@@ -339,14 +340,14 @@ Chaque erreur retourne un JSON structuré incluant `trace_id` pour debugging ins
 
 ### 8.5 SLO V1
 
-| Métrique | SLO |
-|---|---|
+| Métrique                        | SLO           |
+| ------------------------------- | ------------- |
 | Disponibilité API (par cellule) | 99.5% mensuel |
-| Latence p95 | < 500ms |
-| Latence p99 | < 1s |
-| Taux 5xx | < 0.5% |
-| Onboarding tenant | < 30s (p95) |
-| Event → notification email | < 2 min (p95) |
+| Latence p95                     | < 500ms       |
+| Latence p99                     | < 1s          |
+| Taux 5xx                        | < 0.5%        |
+| Onboarding tenant               | < 30s (p95)   |
+| Event → notification email      | < 2 min (p95) |
 
 ---
 
@@ -354,23 +355,23 @@ Chaque erreur retourne un JSON structuré incluant `trace_id` pour debugging ins
 
 ### 9.1 Pyramide
 
-| Niveau | % | Outils | Bloquant merge |
-|---|---|---|---|
-| Unit | 55% | Jest | Oui |
-| Integration | 25% | Jest + Testcontainers (reuse) | Oui |
-| Contract | 15% | Pact + broker self-hosted | Oui |
-| E2E | 5% | Playwright (staging, nightly) | Non (investigation) |
+| Niveau      | %   | Outils                        | Bloquant merge      |
+| ----------- | --- | ----------------------------- | ------------------- |
+| Unit        | 55% | Jest                          | Oui                 |
+| Integration | 25% | Jest + Testcontainers (reuse) | Oui                 |
+| Contract    | 15% | Pact + broker self-hosted     | Oui                 |
+| E2E         | 5%  | Playwright (staging, nightly) | Non (investigation) |
 
 ### 9.2 Tests sécurité
 
-| Type | Outil | Fréquence |
-|---|---|---|
-| SAST | Semgrep + OWASP rules | À chaque PR |
-| Dep scan | Dependabot + npm audit | Continu |
-| Secret scan | gitleaks | Pre-commit + CI |
-| Container scan | Trivy | Chaque build |
-| DAST | OWASP ZAP | Nightly staging |
-| RLS tests | Tests custom cross-tenant | CI |
+| Type           | Outil                     | Fréquence       |
+| -------------- | ------------------------- | --------------- |
+| SAST           | Semgrep + OWASP rules     | À chaque PR     |
+| Dep scan       | Dependabot + npm audit    | Continu         |
+| Secret scan    | gitleaks                  | Pre-commit + CI |
+| Container scan | Trivy                     | Chaque build    |
+| DAST           | OWASP ZAP                 | Nightly staging |
+| RLS tests      | Tests custom cross-tenant | CI              |
 
 ### 9.3 Load tests
 
@@ -391,12 +392,12 @@ Chaque erreur retourne un JSON structuré incluant `trace_id` pour debugging ins
 
 ### 9.6 Environnements
 
-| Env | Usage | Données |
-|---|---|---|
-| local | Dev solo, docker-compose | Seeds |
-| ci | Tests automatisés | Fixtures éphémères |
-| staging | Tests manuels, DAST, démos | Anonymisées |
-| prod | Production | Réelles + RGPD + chiffrement |
+| Env     | Usage                      | Données                      |
+| ------- | -------------------------- | ---------------------------- |
+| local   | Dev solo, docker-compose   | Seeds                        |
+| ci      | Tests automatisés          | Fixtures éphémères           |
+| staging | Tests manuels, DAST, démos | Anonymisées                  |
+| prod    | Production                 | Réelles + RGPD + chiffrement |
 
 **Règle stricte** : aucune donnée de prod vers les autres environnements.
 
@@ -456,23 +457,23 @@ Chaque erreur retourne un JSON structuré incluant `trace_id` pour debugging ins
 
 ## 11. Stack technique finale V1
 
-| Couche | Technologie | Port (interface) |
-|---|---|---|
-| Frontend | Next.js 14+ (App Router) | — |
-| Backend services | NestJS + TypeScript strict | — |
-| Base de données | PostgreSQL + RLS | `IRepository<T>` |
-| Messaging | NATS JetStream | `IEventBus` |
-| Cache | Redis | `ICacheStore` |
-| Stockage fichiers | S3-compatible (MinIO dev, S3 prod) | `IFileStorage` |
-| Auth | Keycloak | `IIdentityProvider` |
-| Secrets | SOPS + K8s Secrets | `ISecretsProvider` |
-| Authorization | Guards NestJS custom | `IPolicyEngine` |
-| Observabilité | OpenTelemetry + Grafana stack | `IMetricsRecorder`, `ITracer` |
-| Conteneurisation | Docker + K8s | — |
-| IaC | Terraform + Helm + Kustomize | — |
-| CI/CD | GitLab CI/CD + ArgoCD | — |
-| Code source | GitHub (miroir GitLab) | — |
-| Tests | Jest, Testcontainers, Pact, Playwright, k6 | — |
+| Couche            | Technologie                                | Port (interface)              |
+| ----------------- | ------------------------------------------ | ----------------------------- |
+| Frontend          | Next.js 14+ (App Router)                   | —                             |
+| Backend services  | NestJS + TypeScript strict                 | —                             |
+| Base de données   | PostgreSQL + RLS                           | `IRepository<T>`              |
+| Messaging         | NATS JetStream                             | `IEventBus`                   |
+| Cache             | Redis                                      | `ICacheStore`                 |
+| Stockage fichiers | S3-compatible (MinIO dev, S3 prod)         | `IFileStorage`                |
+| Auth              | Keycloak                                   | `IIdentityProvider`           |
+| Secrets           | SOPS + K8s Secrets                         | `ISecretsProvider`            |
+| Authorization     | Guards NestJS custom                       | `IPolicyEngine`               |
+| Observabilité     | OpenTelemetry + Grafana stack              | `IMetricsRecorder`, `ITracer` |
+| Conteneurisation  | Docker + K8s                               | —                             |
+| IaC               | Terraform + Helm + Kustomize               | —                             |
+| CI/CD             | GitLab CI/CD + ArgoCD                      | —                             |
+| Code source       | GitHub (miroir GitLab)                     | —                             |
+| Tests             | Jest, Testcontainers, Pact, Playwright, k6 | —                             |
 
 **Principe clé** : chaque technologie est derrière un port (interface). Migration d'une techno = changer l'adaptateur, pas la logique.
 
@@ -493,6 +494,7 @@ Chaque erreur retourne un JSON structuré incluant `trace_id` pour debugging ins
 ## 13. Roadmap haut niveau (non engageante)
 
 ### Phase 0 — Fondations
+
 - Monorepo Turborepo + tooling (ESLint, Prettier, commitlint, dependency-cruiser)
 - Templates de service
 - CI/CD minimal (lint + test + build)
@@ -500,17 +502,20 @@ Chaque erreur retourne un JSON structuré incluant `trace_id` pour debugging ins
 - Documentation ADR (Architecture Decision Records)
 
 ### Phase 1 — MVP core
+
 - Control Plane minimal (tenant onboarding)
 - identity-svc + tenancy-svc + people-svc
 - 1 cellule fonctionnelle
 - Frontend Next.js avec flows de base (login, dashboard)
 
 ### Phase 2 — Modules métier
+
 - grades-svc + attendance-svc + schedule-svc + coursework-svc
 - messaging-svc + notifications-svc (providers email + push)
 - files-svc + audit-svc + reporting-svc
 
 ### Phase 3 — Production-ready
+
 - mTLS SPIFFE complet
 - Observabilité OpenTelemetry déployée
 - Tests complets (unit + integration + contract + E2E)
@@ -518,6 +523,7 @@ Chaque erreur retourne un JSON structuré incluant `trace_id` pour debugging ins
 - Déploiement multi-cellules
 
 ### Phase 4 — GA & scaling
+
 - Documentation utilisateur
 - Onboarding commercial
 - SLA formel
@@ -527,13 +533,13 @@ Chaque erreur retourne un JSON structuré incluant `trace_id` pour debugging ins
 
 ## 14. Risques identifiés
 
-| Risque | Impact | Mitigation |
-|---|---|---|
-| Complexité microservices pour solo dev | Retard V1 | Templates, monorepo, tooling fort |
-| Dette technique cellule isolée | Migration future difficile | Automatisation outillage migration dès V2 |
-| Adoption faible sans marketing | Projet sans utilisateurs | Phase pilote avec établissements partenaires |
-| Conformité RGPD incomplète | Blocage légal | DPO consulté, audit conformité avant GA |
-| Coût infrastructure multi-cellules | Marge négative | Seuil minimum tenants/cell, pricing adapté |
+| Risque                                 | Impact                     | Mitigation                                   |
+| -------------------------------------- | -------------------------- | -------------------------------------------- |
+| Complexité microservices pour solo dev | Retard V1                  | Templates, monorepo, tooling fort            |
+| Dette technique cellule isolée         | Migration future difficile | Automatisation outillage migration dès V2    |
+| Adoption faible sans marketing         | Projet sans utilisateurs   | Phase pilote avec établissements partenaires |
+| Conformité RGPD incomplète             | Blocage légal              | DPO consulté, audit conformité avant GA      |
+| Coût infrastructure multi-cellules     | Marge négative             | Seuil minimum tenants/cell, pricing adapté   |
 
 ---
 
@@ -590,9 +596,9 @@ Chaque décision majeure devra faire l'objet d'un ADR dans `docs/architecture/de
 ## 18. Questions ouvertes à trancher avant implémentation
 
 1. **Système éducatif de référence V1** — à confirmer (français par défaut)
-3. **Fournisseurs email/SMS** — choix providers (Sendgrid vs Mailgun, Twilio vs autres) à trancher en phase d'implémentation
-4. **Région(s) cloud cible** — impact sur latence et conformité (RGPD = data residency UE obligatoire)
-5. **Langue(s) officielle(s) de la documentation technique** — français ou anglais
+2. **Fournisseurs email/SMS** — choix providers (Sendgrid vs Mailgun, Twilio vs autres) à trancher en phase d'implémentation
+3. **Région(s) cloud cible** — impact sur latence et conformité (RGPD = data residency UE obligatoire)
+4. **Langue(s) officielle(s) de la documentation technique** — français ou anglais
 
 ## 19. Prochaines étapes
 

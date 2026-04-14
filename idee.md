@@ -1,4 +1,4 @@
- Points d'attention / Affinements possibles
+Points d'attention / Affinements possibles
 Performance des tests d'intégration avec Testcontainers
 
 Lancer PostgreSQL, NATS et Redis pour chaque suite peut devenir lent (plusieurs minutes) si mal géré.

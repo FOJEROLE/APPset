@@ -86,6 +86,7 @@ APPset/
 ## Task 1 : Premier commit avec les fichiers existants
 
 **Files:**
+
 - Déjà présents : `CLAUDE.md`, `.gitignore`, `idee.md`, `docs/superpowers/specs/2026-04-14-plateforme-educative-design.md`, ce plan
 
 - [ ] **Step 1 : Vérifier l'état du dépôt**
@@ -158,6 +159,7 @@ Expected : branche `main` créée sur le remote.
 ## Task 2 : Setup de base — package manager et Node
 
 **Files:**
+
 - Create: `.nvmrc`
 - Create: `.npmrc`
 - Create: `.editorconfig`
@@ -236,6 +238,7 @@ git commit -m "chore: base tooling config (node, pnpm, editorconfig, gitattribut
 ## Task 3 : Initialiser le monorepo Turborepo
 
 **Files:**
+
 - Create: `package.json`
 - Create: `pnpm-workspace.yaml`
 - Create: `turbo.json`
@@ -253,11 +256,7 @@ git commit -m "chore: base tooling config (node, pnpm, editorconfig, gitattribut
     "node": ">=20.11.0 <21",
     "pnpm": ">=9.0.0"
   },
-  "workspaces": [
-    "apps/*",
-    "packages/*",
-    "services/*"
-  ],
+  "workspaces": ["apps/*", "packages/*", "services/*"],
   "scripts": {
     "build": "turbo run build",
     "test": "turbo run test",
@@ -405,6 +404,7 @@ git commit -m "chore: init turborepo monorepo with pnpm workspaces and strict TS
 ## Task 4 : ESLint et Prettier
 
 **Files:**
+
 - Create: `eslint.config.js`
 - Create: `.prettierrc.json`
 - Create: `.prettierignore`
@@ -432,13 +432,7 @@ import prettierConfig from 'eslint-config-prettier';
 
 export default [
   {
-    ignores: [
-      '**/dist/**',
-      '**/.next/**',
-      '**/node_modules/**',
-      '**/coverage/**',
-      '**/.turbo/**',
-    ],
+    ignores: ['**/dist/**', '**/.next/**', '**/node_modules/**', '**/coverage/**', '**/.turbo/**'],
   },
   js.configs.recommended,
   ...tseslint.configs.strictTypeChecked,
@@ -555,6 +549,7 @@ git commit -m "chore: add eslint (strict + type-checked) and prettier configs"
 ## Task 5 : Commitlint, Husky et lint-staged
 
 **Files:**
+
 - Create: `commitlint.config.cjs`
 - Create: `.husky/pre-commit`
 - Create: `.husky/commit-msg`
@@ -667,6 +662,7 @@ Expected : les hooks s'exécutent sur le commit lui-même et passent.
 ## Task 6 : dependency-cruiser — enforcer l'hexagonal architecture
 
 **Files:**
+
 - Create: `.dependency-cruiser.cjs`
 
 - [ ] **Step 1 : Créer `.dependency-cruiser.cjs`**
@@ -703,7 +699,10 @@ module.exports = {
       severity: 'warn',
       comment: 'Node.js deprecated APIs must not be used.',
       from: {},
-      to: { dependencyTypes: ['core'], path: ['^(punycode|domain|constants|sys|_linklist|_stream_wrap)$'] },
+      to: {
+        dependencyTypes: ['core'],
+        path: ['^(punycode|domain|constants|sys|_linklist|_stream_wrap)$'],
+      },
     },
     {
       name: 'domain-no-infra-imports',
@@ -715,7 +714,8 @@ module.exports = {
     {
       name: 'application-no-infra-imports',
       severity: 'error',
-      comment: 'Application layer MUST NOT import from infrastructure. Use ports in application/ports/.',
+      comment:
+        'Application layer MUST NOT import from infrastructure. Use ports in application/ports/.',
       from: { path: '(^|/)(application)/' },
       to: { path: '(^|/)(infrastructure)/' },
     },
@@ -771,6 +771,7 @@ git commit -m "chore: add dependency-cruiser with hexagonal architecture boundar
 ## Task 7 : Docker Compose pour le développement local
 
 **Files:**
+
 - Create: `docker-compose.yml`
 - Create: `infra/docker/postgres/init.sql`
 - Create: `infra/docker/nats/nats.conf`
@@ -963,6 +964,7 @@ git commit -m "chore: add docker-compose local dev (postgres, nats, redis, minio
 ## Task 8 : Documentation architecture (ADR)
 
 **Files:**
+
 - Create: `docs/architecture/README.md`
 - Create: `docs/architecture/decisions/0000-template.md`
 - Create: `docs/architecture/decisions/0001-typescript-fullstack.md`
@@ -1019,15 +1021,19 @@ Quelle décision a été prise, formulée clairement et activement.
 ## Conséquences
 
 ### Positives
+
 - ...
 
 ### Négatives / compromis
+
 - ...
 
 ### Neutres
+
 - ...
 
 ## Références
+
 - Liens vers docs, articles, benchmarks ayant informé la décision.
 ```
 
@@ -1068,6 +1074,7 @@ Utiliser TypeScript en mode strict comme langage unique pour :
 ## Conséquences
 
 ### Positives
+
 - Un seul langage à maîtriser pour un nouveau dev
 - Partage de types entre back et front (contrats API vérifiés à la compilation)
 - Hot reload et DX excellents (Next.js + tsx)
@@ -1075,10 +1082,12 @@ Utiliser TypeScript en mode strict comme langage unique pour :
 - Support hexagonal natif dans NestJS (modules, DI, guards)
 
 ### Négatives / compromis
+
 - Performance raw inférieure à Go ou Rust pour les services CPU-bound (acceptable : la charge est I/O bound)
 - Dépendance au runtime Node.js (single-threaded, à surveiller pour CPU-bound)
 
 ## Références
+
 - Spec Faro School section 11
 ```
 
@@ -1094,6 +1103,7 @@ Utiliser TypeScript en mode strict comme langage unique pour :
 ## Contexte
 
 L'architecture microservices implique de nombreux services et packages partagés. Les options sont :
+
 - Multi-repo : un repo par service
 - Monorepo : tous les services dans un seul repo
 
@@ -1113,6 +1123,7 @@ Un dev solo doit pouvoir cloner, builder, tester en une seule commande. Une équ
 ## Conséquences
 
 ### Positives
+
 - Un seul `git clone`
 - Refactor cross-services atomique
 - Types partagés (packages internes) vérifiés à la compilation
@@ -1120,6 +1131,7 @@ Un dev solo doit pouvoir cloner, builder, tester en une seule commande. Une équ
 - Migration vers multi-repo facile plus tard (chaque package est déjà isolé)
 
 ### Négatives / compromis
+
 - CI unique pour tout le repo (mais Turbo cache limite le coût)
 - Droits d'accès moins granulaires qu'en multi-repo
 ```
@@ -1151,12 +1163,14 @@ Utiliser **pnpm 9+** comme package manager.
 ## Conséquences
 
 ### Positives
+
 - Installations 2-3x plus rapides que npm
 - Stockage déduppliqué sur le disque (content-addressable store)
 - Strict par défaut : une dépendance non déclarée ne résout pas accidentellement
 - Workspaces robustes et largement adoptés
 
 ### Négatives / compromis
+
 - Incompatibilités occasionnelles avec des packages qui assument le hoisting npm (rares)
 - Nécessite `corepack` pour être installé de façon reproductible
 ```
@@ -1177,14 +1191,15 @@ Le principe directeur de Faro School est la séparation totale de la logique mé
 ## Décision
 
 Chaque service NestJS suit l'architecture hexagonale :
-
 ```
+
 src/
-├── domain/           ← Entités, value objects, logique métier pure
-├── application/      ← Use cases, orchestration
-│   └── ports/        ← Interfaces (IRepository, IEventBus, ...)
-├── infrastructure/   ← Adaptateurs concrets (PostgresRepo, NatsBus, ...)
+├── domain/ ← Entités, value objects, logique métier pure
+├── application/ ← Use cases, orchestration
+│ └── ports/ ← Interfaces (IRepository, IEventBus, ...)
+├── infrastructure/ ← Adaptateurs concrets (PostgresRepo, NatsBus, ...)
 └── main.ts
+
 ```
 
 Règles strictes :
@@ -1238,12 +1253,14 @@ Un développeur doit pouvoir démarrer l'ensemble des dépendances d'infrastruct
 ## Conséquences
 
 ### Positives
+
 - `docker compose up -d` démarre tout
 - Identique sur macOS, Linux, WSL2
 - Healthchecks, volumes nommés, configs versionnées dans Git
 - Sert aussi aux tests d'intégration (Testcontainers pointe sur ces services ou en démarre des éphémères)
 
 ### Négatives / compromis
+
 - Nécessite Docker Desktop / Docker Engine installé localement
 - Ne reflète pas exactement la prod (K8s), mais suffisant pour la plupart des développements
 ```
@@ -1287,6 +1304,7 @@ git commit -m "docs: add ADR structure and first 5 architecture decisions"
 ## Task 9 : Pipeline GitLab CI/CD squelette
 
 **Files:**
+
 - Create: `.gitlab-ci.yml`
 
 - [ ] **Step 1 : Créer `.gitlab-ci.yml`**
@@ -1401,6 +1419,7 @@ git commit -m "ci: add gitlab-ci skeleton (lint, typecheck, deps-check, commitli
 ## Task 10 : Makefile et scripts utilitaires
 
 **Files:**
+
 - Create: `Makefile`
 - Create: `scripts/check-prereqs.sh`
 - Create: `scripts/README.md`
@@ -1593,6 +1612,7 @@ git commit -m "chore: add Makefile and prereqs check script"
 ## Task 11 : Structure placeholders infra et README projet
 
 **Files:**
+
 - Create: `infra/terraform/README.md`
 - Create: `infra/helm/README.md`
 - Create: `README.md`
@@ -1611,6 +1631,7 @@ Modules Terraform pour provisionner l'infrastructure NEXUS Cloud de Faro School.
 Sera rempli dans le **Plan 11 — Observabilité + Déploiement K8s**.
 
 Scope prévu :
+
 - VPC / network
 - Cluster Kubernetes
 - Base de données managée PostgreSQL
@@ -1629,6 +1650,7 @@ Charts Helm pour déployer les services Faro School dans Kubernetes.
 Sera rempli dans le **Plan 11 — Observabilité + Déploiement K8s**.
 
 Scope prévu :
+
 - Chart umbrella `faro-cell` (déploiement d'une cellule complète)
 - Charts individuels par service (NestJS apps)
 - Charts pour l'infra de cellule (PostgreSQL, NATS, Redis)
@@ -1637,7 +1659,7 @@ Scope prévu :
 
 - [ ] **Step 3 : Créer `README.md`**
 
-```markdown
+````markdown
 # Faro School
 
 Plateforme éducative moderne pour le secondaire — SaaS multi-tenant cellulaire, sécurisée par conception.
@@ -1659,19 +1681,19 @@ Voir le **design complet** : [`docs/superpowers/specs/2026-04-14-plateforme-educ
 
 ## Stack technique
 
-| Couche | Technologie |
-|--------|-------------|
-| Frontend | Next.js 14+ (App Router) |
-| Services backend | NestJS + TypeScript strict |
-| Base de données | PostgreSQL 16 + Row Level Security |
-| Messaging | NATS JetStream |
-| Cache | Redis 7 |
-| Stockage fichiers | S3-compatible (MinIO en dev) |
-| Auth | Keycloak |
-| Observabilité | OpenTelemetry + Grafana stack |
-| Orchestration | Kubernetes |
-| IaC | Terraform + Helm |
-| CI/CD | GitLab CI/CD + ArgoCD |
+| Couche            | Technologie                        |
+| ----------------- | ---------------------------------- |
+| Frontend          | Next.js 14+ (App Router)           |
+| Services backend  | NestJS + TypeScript strict         |
+| Base de données   | PostgreSQL 16 + Row Level Security |
+| Messaging         | NATS JetStream                     |
+| Cache             | Redis 7                            |
+| Stockage fichiers | S3-compatible (MinIO en dev)       |
+| Auth              | Keycloak                           |
+| Observabilité     | OpenTelemetry + Grafana stack      |
+| Orchestration     | Kubernetes                         |
+| IaC               | Terraform + Helm                   |
+| CI/CD             | GitLab CI/CD + ArgoCD              |
 
 ## Démarrage rapide (dev local)
 
@@ -1689,15 +1711,16 @@ Vérification : `make prereqs`.
 make install   # pnpm install
 make dev       # démarre PostgreSQL, NATS, Redis, MinIO via Docker Compose
 ```
+````
 
 ### Services disponibles en local
 
-| Service | URL | Credentials |
-|---------|-----|-------------|
-| PostgreSQL | `localhost:5432` | `faro_dev` / `faro_dev_password` |
-| NATS | `localhost:4222` (monitoring : `localhost:8222`) | — |
-| Redis | `localhost:6379` | — |
-| MinIO | `localhost:9000` (console : `localhost:9001`) | `faro_dev` / `faro_dev_password` |
+| Service    | URL                                              | Credentials                      |
+| ---------- | ------------------------------------------------ | -------------------------------- |
+| PostgreSQL | `localhost:5432`                                 | `faro_dev` / `faro_dev_password` |
+| NATS       | `localhost:4222` (monitoring : `localhost:8222`) | —                                |
+| Redis      | `localhost:6379`                                 | —                                |
+| MinIO      | `localhost:9000` (console : `localhost:9001`)    | `faro_dev` / `faro_dev_password` |
 
 ### Commandes courantes
 
@@ -1711,6 +1734,7 @@ make down        # arrête l'infra locale
 ## Architecture
 
 Voir :
+
 - [Design complet](docs/superpowers/specs/2026-04-14-plateforme-educative-design.md)
 - [Architecture Decision Records](docs/architecture/decisions/)
 
@@ -1721,7 +1745,8 @@ Voir [CONTRIBUTING.md](CONTRIBUTING.md).
 ## Licence
 
 Voir [LICENSE](LICENSE).
-```
+
+````
 
 - [ ] **Step 4 : Créer `CONTRIBUTING.md`**
 
@@ -1787,7 +1812,7 @@ Exemple : `feat(grades-svc): add idempotency key validation on grade creation`
 
 - [Design technique](docs/superpowers/specs/2026-04-14-plateforme-educative-design.md)
 - [ADR](docs/architecture/decisions/)
-```
+````
 
 - [ ] **Step 5 : Créer `LICENSE` (propriétaire pour l'instant — à discuter)**
 
@@ -1910,6 +1935,7 @@ Ouvrir https://github.com/FOJEROLE/APPset dans le navigateur et vérifier que le
 ## Self-Review effectué
 
 **Couverture de la spec (Plan 1 seulement — fondations)**
+
 - ✅ Monorepo Turborepo (section 4.4 du design)
 - ✅ TypeScript strict (section 11)
 - ✅ Hexagonal architecture : structure de dossiers + enforcement ESLint + dependency-cruiser (section 4.4, 7.5)

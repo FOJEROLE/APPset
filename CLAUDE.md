@@ -56,18 +56,21 @@ La sécurité est **non négociable** et doit être intégrée à chaque couche 
 ## Conventions
 
 ### Git
+
 - Branche principale : `main`
 - Messages de commit en français ou anglais, concis et descriptifs
 - Créer une branche par fonctionnalité (`feature/nom`, `fix/nom`, `test/nom`)
 - Ne jamais commit de secrets, clés API, ou fichiers sensibles
 
 ### Code
+
 - Commenter le code en français si pertinent, sinon en anglais
 - Privilégier la clarté et la simplicité
 - Écrire des tests pour chaque fonctionnalité significative
 - Appliquer les principes de secure coding dès la conception
 
 ### Organisation (monorepo Turborepo)
+
 - `apps/` : applications (frontend Next.js, outils en apps)
 - `packages/` : packages partagés entre services (types, utilitaires, configs)
 - `services/` : microservices backend (NestJS, hexagonal architecture)

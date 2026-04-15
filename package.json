@@ -43,7 +43,7 @@
     "typescript-eslint": "8.8.1"
   },
   "lint-staged": {
-    "*.{ts,tsx,js,jsx}": [
+    "*.{ts,tsx,js,jsx,cjs,mjs}": [
       "eslint --max-warnings=0 --fix",
       "prettier --write"
     ],

@@ -18,9 +18,11 @@ La plateforme Faro School doit livrer rapidement une V1 avec un développeur sol
 
 Utiliser TypeScript en mode strict comme langage unique pour :
 
-- Frontend : **Next.js 14+** (App Router, React Server Components)
-- Services backend : **NestJS 10+** (modulaire, hexagonal-friendly)
+- Frontend : **Next.js 15+** (App Router, React Server Components, ESM natif)
+- Services backend : **NestJS 11+** (modulaire, hexagonal-friendly, support ESM mature)
 - Packages partagés : **TypeScript** (types, utilitaires)
+
+Note ESM/CJS : le monorepo root est en ESM (`"type": "module"`). Les services NestJS 11 supportent ESM nativement via SWC ; un service peut choisir CJS localement en déclarant `"type": "commonjs"` dans son propre `package.json` si une dépendance critique l'exige.
 
 ## Alternatives évaluées
 

@@ -1,0 +1,88 @@
+# Faro School — GitLab CI/CD (squelette V1)
+# Étoffé au fur et à mesure des plans suivants (services, E2E, déploiement).
+
+stages:
+  - setup
+  - lint
+  - test
+  - security
+  - build
+
+variables:
+  NODE_VERSION: '22.11.0'
+  PNPM_VERSION: '9.12.0'
+  # Cache pnpm store entre jobs
+  PNPM_STORE_PATH: '.pnpm-store'
+
+default:
+  image: node:${NODE_VERSION}-alpine
+  before_script:
+    - apk add --no-cache git bash curl
+    - corepack enable
+    - corepack prepare pnpm@${PNPM_VERSION} --activate
+    - pnpm config set store-dir ${PNPM_STORE_PATH}
+    - pnpm install --frozen-lockfile
+  cache:
+    key:
+      files:
+        - pnpm-lock.yaml
+    paths:
+      - ${PNPM_STORE_PATH}
+      - node_modules
+      - .turbo
+
+install-check:
+  stage: setup
+  script:
+    - pnpm --version
+    - node --version
+    - pnpm list --depth=0 || true
+
+lint:
+  stage: lint
+  script:
+    - pnpm -w exec eslint . --max-warnings=0
+    - pnpm format:check
+
+typecheck:
+  stage: lint
+  script:
+    - pnpm typecheck
+  allow_failure: false
+
+deps-check:
+  stage: lint
+  script:
+    - pnpm deps:check
+  allow_failure: true
+
+commitlint:
+  stage: lint
+  script:
+    - |
+      if [ -n "$CI_MERGE_REQUEST_DIFF_BASE_SHA" ]; then
+        pnpm exec commitlint --from=$CI_MERGE_REQUEST_DIFF_BASE_SHA --to=HEAD --verbose
+      else
+        echo "Not a MR, skipping commitlint"
+      fi
+  rules:
+    - if: $CI_PIPELINE_SOURCE == 'merge_request_event'
+
+# Les jobs test et build seront étoffés quand des services existeront (Plan 2+).
+test-placeholder:
+  stage: test
+  script:
+    - echo "No tests yet — will be added in Plan 2 (service template)"
+  allow_failure: true
+
+security-audit:
+  stage: security
+  script:
+    - pnpm audit --prod --audit-level=high || true
+  allow_failure: true
+
+build-placeholder:
+  stage: build
+  script:
+    - echo "No builds yet — will be added in Plan 2+"
+  allow_failure: true

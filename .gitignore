@@ -50,7 +50,6 @@ kubeconfig
 !*.tfvars.example
 
 # IDE
-.vscode/settings.json
 .idea/
 *.swp
 *.swo

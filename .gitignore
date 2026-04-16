@@ -57,6 +57,9 @@ kubeconfig
 .DS_Store
 Thumbs.db
 
+# Claude Code (session-local permissions, not shared)
+.claude/
+
 # Logs
 *.log
 logs/

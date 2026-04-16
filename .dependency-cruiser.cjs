@@ -15,11 +15,21 @@ module.exports = {
       from: {
         orphan: true,
         pathNot: [
+          // Dotfiles and type declarations
           '(^|/)\\.[^/]+\\.(js|cjs|mjs|ts)$',
           '\\.d\\.ts$',
+          // Build & tool configs
           '(^|/)tsconfig\\.json$',
-          '(^|/)(babel|jest|tsup|tsconfig)\\.config\\.(js|cjs|mjs|ts|json)$',
+          '(^|/)(babel|jest|tsup|tsconfig|vitest|playwright|next|tailwind|postcss)\\.config\\.(js|cjs|mjs|ts|json)$',
           '(^|/)index\\.(ts|js)$',
+          // Test files (Jest / Vitest / Playwright)
+          '\\.(spec|test|e2e|e2e-spec)\\.(ts|tsx|js|jsx)$',
+          // Service entry points
+          '(^|/)(main|server|bootstrap)\\.(ts|js)$',
+          // NestJS reflection-loaded files
+          '\\.(module|controller|resolver|gateway|guard|interceptor|filter|pipe|decorator|strategy|service)\\.ts$',
+          // Next.js App Router conventions
+          '(^|/)(page|layout|route|loading|error|not-found|template|middleware|default)\\.(ts|tsx|js|jsx)$',
         ],
       },
       to: {},

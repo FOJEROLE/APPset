@@ -3,6 +3,7 @@ import tseslint from 'typescript-eslint';
 import importPlugin from 'eslint-plugin-import';
 import unusedImports from 'eslint-plugin-unused-imports';
 import prettierConfig from 'eslint-config-prettier';
+import globals from 'globals';
 
 export default [
   {
@@ -63,19 +64,10 @@ export default [
   },
   {
     // Node.js config files (root-level tooling). CommonJS globals required.
-    files: ['*.cjs', '*.config.cjs', '.*.cjs'],
+    files: ['*.cjs', '.*.cjs'],
     languageOptions: {
       sourceType: 'commonjs',
-      globals: {
-        module: 'readonly',
-        require: 'readonly',
-        exports: 'writable',
-        __dirname: 'readonly',
-        __filename: 'readonly',
-        process: 'readonly',
-        Buffer: 'readonly',
-        console: 'readonly',
-      },
+      globals: globals.node,
     },
   },
   {
@@ -83,11 +75,7 @@ export default [
     files: ['*.mjs', '*.config.mjs'],
     languageOptions: {
       sourceType: 'module',
-      globals: {
-        process: 'readonly',
-        Buffer: 'readonly',
-        console: 'readonly',
-      },
+      globals: globals.node,
     },
   },
   prettierConfig,

@@ -8,11 +8,6 @@
     "node": ">=22.11.0 <23",
     "pnpm": ">=9.0.0"
   },
-  "workspaces": [
-    "apps/*",
-    "packages/*",
-    "services/*"
-  ],
   "scripts": {
     "build": "turbo run build",
     "test": "turbo run test",

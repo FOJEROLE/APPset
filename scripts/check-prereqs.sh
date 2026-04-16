@@ -55,7 +55,8 @@ check_docker_version() {
   if [ "$version" -ge "$REQUIRED_DOCKER_MAJOR" ]; then
     echo -e "${color_green}✓${color_reset} Docker version $version OK (>= $REQUIRED_DOCKER_MAJOR)"
   else
-    echo -e "${color_yellow}!${color_reset} Docker version $version — recommandé >= $REQUIRED_DOCKER_MAJOR"
+    echo -e "${color_red}✗${color_reset} Docker version $version trop ancienne (requis : >= $REQUIRED_DOCKER_MAJOR)"
+    missing=$((missing + 1))
   fi
 }
 

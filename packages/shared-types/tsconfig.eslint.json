@@ -1,8 +1,0 @@
-{
-  "extends": "@faro/tsconfig/base.json",
-  "compilerOptions": {
-    "noEmit": true
-  },
-  "include": ["src/**/*", "test/**/*", "jest.config.ts"],
-  "exclude": ["node_modules", "dist"]
-}

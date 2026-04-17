@@ -11,3 +11,9 @@ export { ServiceConfigModule, SERVICE_CONFIG } from './config/config.module';
 export { ServiceLoggerModule, type ServiceLoggerOptions } from './logger/logger.module';
 export { problemFromError, type ProblemContext } from './errors/problem-from-error';
 export { GlobalExceptionFilter } from './errors/global-exception.filter';
+export {
+  ServiceHealthModule,
+  HealthController,
+  READINESS_INDICATORS,
+  type ServiceHealthModuleOptions,
+} from './health/health.module';

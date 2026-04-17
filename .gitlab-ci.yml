@@ -9,7 +9,7 @@ stages:
   - build
 
 variables:
-  NODE_VERSION: '22.11.0'
+  NODE_VERSION: '22.22.2'
   PNPM_VERSION: '9.12.0'
   # Cache pnpm store entre jobs
   PNPM_STORE_PATH: '.pnpm-store'

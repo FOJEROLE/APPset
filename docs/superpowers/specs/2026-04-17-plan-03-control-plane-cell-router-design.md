@@ -18,6 +18,9 @@ Ce document s'appuie sur :
 - **ADR 0008** : Runtime schema validation (Zod) aux frontières système
 - **ADR 0009** : Cell Router strictement read-only + cache Redis + PG source de vérité
 - **ADR 0010** : Audit log immuable avec hash chain (structure V1, vérification V2)
+- **ADR 0011** : Audit hash chain via trigger PostgreSQL + SERIALIZABLE (enforcement DB-level)
+- **ADR 0012** : Cache Redis intégrité via HMAC-SHA256 (defense in depth contre Redis compromis)
+- **CONVENTIONS.md** (racine) : règle `timingSafeEqual` obligatoire pour toute comparaison de secret
 
 ---
 
@@ -290,9 +293,13 @@ CREATE TABLE cell_registry (
 -- qui lit `CELL_ID` de l'env.
 ```
 
-### 4.3 Table `audit_log` (conforme ADR-0010)
+### 4.3 Table `audit_log` (conforme ADR-0010 + ADR-0011)
+
+Le hash chain est **calculé par un trigger PostgreSQL `BEFORE INSERT`**, pas par le code applicatif (ADR-0011). L'extension `pgcrypto` est requise. Toute tentative d'INSERT qui pré-renseigne `curr_hash` échoue avec une exception.
 
 ```sql
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
 CREATE TABLE audit_log (
   id             BIGSERIAL PRIMARY KEY,
   occurred_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -302,15 +309,64 @@ CREATE TABLE audit_log (
   resource_type  TEXT NOT NULL,
   resource_id    TEXT NOT NULL,
   payload        JSONB NOT NULL,                    -- détails structurés (Zod validé au write)
-  prev_hash      BYTEA,                             -- NULL pour row 1
-  curr_hash      BYTEA NOT NULL,                    -- sha256(prev_hash || occurred_at || actor_id || action || resource_type || resource_id || payload_canonical)
+  prev_hash      BYTEA,                             -- NULL pour row 1, rempli par trigger
+  curr_hash      BYTEA NOT NULL,                    -- rempli par trigger, refuse si pre-set
   cell_id        TEXT NOT NULL                      -- attribution cellule source
 );
+
+-- Trigger function : ADR-0011
+CREATE OR REPLACE FUNCTION compute_audit_hash()
+RETURNS TRIGGER LANGUAGE plpgsql AS $$
+DECLARE
+  last_hash BYTEA;
+  canonical TEXT;
+BEGIN
+  IF NEW.curr_hash IS NOT NULL THEN
+    RAISE EXCEPTION 'curr_hash is computed by the DB trigger, do not provide it';
+  END IF;
+
+  SELECT curr_hash INTO last_hash
+  FROM audit_log ORDER BY id DESC LIMIT 1
+  FOR UPDATE;
+
+  NEW.prev_hash := last_hash;
+
+  canonical := concat_ws('|',
+    coalesce(encode(last_hash, 'hex'), ''),
+    NEW.occurred_at::text,
+    NEW.actor_id,
+    NEW.actor_type,
+    NEW.action,
+    NEW.resource_type,
+    NEW.resource_id,
+    NEW.payload::text,      -- JSONB::text ordre lexicographique stable depuis PG 12
+    NEW.cell_id
+  );
+
+  NEW.curr_hash := digest(canonical, 'sha256');
+
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER audit_log_hash_chain
+BEFORE INSERT ON audit_log
+FOR EACH ROW EXECUTE FUNCTION compute_audit_hash();
 
 CREATE INDEX idx_audit_log_resource ON audit_log (resource_type, resource_id);
 CREATE INDEX idx_audit_log_occurred_at ON audit_log (occurred_at DESC);
 CREATE INDEX idx_audit_log_actor ON audit_log (actor_id, occurred_at DESC);
+
+-- Fonction de vérification utilitaire (V1 manuel, V2 Plan 11 cron)
+CREATE OR REPLACE FUNCTION verify_audit_chain()
+RETURNS TABLE(id BIGINT, expected_hash BYTEA, actual_hash BYTEA, is_valid BOOLEAN)
+LANGUAGE plpgsql STABLE AS $$
+-- Implémentation : scan séquentiel par id, recompute each hash, compare.
+-- Voir ADR-0011 pour détail.
+$$;
 ```
+
+**Transaction côté app** : `AuditService.record()` ouvre une transaction **SERIALIZABLE** + retry loop sur `serialization_failure` (SQLSTATE 40001, max 5 tentatives, backoff exponentiel). Voir ADR-0011.
 
 ### 4.4 Table `outbox_events`
 
@@ -366,15 +422,19 @@ Admin (humain ou outil)
   ▼
 Control Plane
   │
-  │ 1. AdminAuthGuard check (x-admin-api-key == env ADMIN_API_KEY, constant-time compare)
+  │ 1. AdminAuthGuard check :
+  │    ├── Buffer comparison via timingSafeEqual (CONVENTIONS.md + ADR-0008)
+  │    ├── Les two buffers doivent avoir la même length, sinon reject immédiat
+  │    └── Aucun log de la clé (ni provided ni expected)
   │ 2. ZodValidationPipe → CreateTenantDto (ADR-0008)
   │ 3. CreateTenantCommand.execute(dto)
-  │    ├── a. BEGIN TRANSACTION
+  │    ├── a. BEGIN TRANSACTION ISOLATION LEVEL SERIALIZABLE (retry loop sur 40001)
   │    ├── b. INSERT tenant_registry (status='active', cell_id=process.env.CELL_ID)
-  │    ├── c. Compute audit hash : prev_hash = SELECT curr_hash FROM audit_log ORDER BY id DESC LIMIT 1 FOR UPDATE
-  │    ├── d. INSERT audit_log (action='tenant.created', payload=tenantData, curr_hash=sha256(...))
-  │    ├── e. INSERT outbox_events (event_type='tenant.created', payload=tenantData)
-  │    └── f. COMMIT
+  │    ├── c. INSERT audit_log (action='tenant.created', payload=tenantData)
+  │    │      → trigger PG compute_audit_hash() remplit prev_hash + curr_hash (ADR-0011)
+  │    │      → toute tentative de pré-renseigner curr_hash est refusée par le trigger
+  │    ├── d. INSERT outbox_events (event_type='tenant.created', payload=tenantData)
+  │    └── e. COMMIT (ou retry si serialization_failure)
   │ 4. Return 201 Created { tenant_id, ... }
   │
   ▼ (asynchrone)
@@ -388,8 +448,10 @@ Outbox worker (poll 1-2s)
 
 **Invariants :**
 
-- La transaction (b→f) est atomic. Si crash après INSERT audit_log mais avant commit, rien n'est persisté.
+- La transaction (b→e) est atomic. Si crash après INSERT audit_log mais avant commit, rien n'est persisté.
+- Le hash chain audit est **impossible à corrompre au niveau applicatif** (ADR-0011) — même un bug qui renseignerait curr_hash directement échoue via RAISE EXCEPTION.
 - Si le worker crash après publish NATS mais avant UPDATE published_at, le même event sera republié (at-least-once). Les consumers doivent être idempotents (via event_id).
+- Retry loop SERIALIZABLE : max 5 tentatives, backoff exponentiel 10ms → 160ms. Si échec après 5, 500 renvoyé au client + log error.
 
 ### 5.2 Lookup tenant par Cell Router
 
@@ -399,16 +461,26 @@ Requête entrante (depuis ingress NEXUS)
   ▼
 Cell Router
   │
-  │ 1. TenantContextGuard
-  │    ├── a. Extract tenant_id from JWT sub claim (V1: stub, V4: real JWT validation)
-  │    └── b. TenantRegistryReader.lookup(tenant_id)
-  │         ├── Redis GET `tenant:{id}:registry`
-  │         │   ├── HIT → return parsed tenant context
-  │         │   └── MISS → continue
-  │         ├── PG SELECT tenant_registry + cell_registry (join) WHERE tenant_id = $1 AND status = 'active'
+  │ 1. TenantContextGuard (composition selon NODE_ENV) :
+  │    ├── En NODE_ENV=production : ProductionTenantContextGuard
+  │    │   └── Exige JWT valide (V1 stub trust-on-first-use, V4 JWKS verification)
+  │    │       x-tenant-id-debug ou tout header similaire → rejet 401 immédiat
+  │    └── En NODE_ENV=development/test : DevTenantContextGuard
+  │        └── Accepte x-tenant-id-debug header (+ Zod UUID validation)
+  │        (Ce guard n'est PAS composé dans le bundle prod)
+  │    → Extract tenant_id
+  │    → TenantRegistryReader.lookup(tenant_id)
+  │         ├── Redis GET `tenant:{id}:registry` → SignedCacheEntry (ADR-0012)
+  │         │   ├── verifyHmac(entry.sig, entry.data, CELL_ROUTER_CACHE_HMAC_KEY)
+  │         │   │   via timingSafeEqual (CONVENTIONS.md)
+  │         │   │   ├── INVALID → log warn + metric increment + treat as MISS
+  │         │   │   └── VALID → return entry.data
+  │         │   └── MISS (absent or invalid sig) → continue
+  │         ├── PG SELECT tenant_registry + cell_registry (join)
+  │         │   WHERE tenant_id = $1 AND status = 'active'
   │         │   ├── not found → throw NotFoundException → 404
   │         │   └── found → construct tenant context
-  │         └── Redis SETEX tenant:{id}:registry 30 <serialized_context>
+  │         └── Sign payload (HMAC-SHA256) + Redis SETEX tenant:{id}:registry 30 <signed>
   │ 2. Inject x-tenant-id + x-tenant-context headers dans la requête
   │ 3. ServiceRouter.resolve(request.url) → `identity` → identity-svc endpoint
   │ 4. Fastify @fastify/http-proxy forwarde (stream bytes)
@@ -421,6 +493,11 @@ Internal service (identity, grades, ...)
   │ Exécute logique métier
   │ Return response (forwardée par Router au client)
 ```
+
+**Sécurité supplémentaire** :
+
+- **Debug header strict** : `DevTenantContextGuard` est **uniquement** composé dans `AppModule` si `process.env.NODE_ENV !== 'production'`. En production, le Guard n'existe pas dans le runtime — impossible d'accepter `x-tenant-id-debug` même si quelqu'un le force. Le Guard production **rejette activement** ce header (et tout autre header de debug) avec 401 Unauthorized si présent, plutôt que de l'ignorer silencieusement.
+- **Cache HMAC** : toute entrée Redis est `{ data, sig }` signée avec `CELL_ROUTER_CACHE_HMAC_KEY`. Un attaquant qui a compromis Redis ne peut pas forger un payload valide sans la clé. Miss + warn/metric sur sig invalide (ADR-0012).
 
 ### 5.3 Invalidation du cache Redis Router
 
@@ -491,16 +568,21 @@ Tous les événements auth 401/403 sur `/admin/*` sont loggés au niveau `warn` 
 
 - `tenant.entity.spec.ts` — invariants (display_name length, locale valide, max_users > 0, status transitions)
 - `cell.entity.spec.ts`
-- `hash-chain.spec.ts` — sha256 computation avec vecteurs de test fixes
 - `audit-event.entity.spec.ts`
 - `create-tenant.command.spec.ts` — use case avec repositories mockés
+- `admin-auth.guard.spec.ts` — timingSafeEqual comportement, buffer length mismatch, header absent, clé incorrecte (CONVENTIONS.md)
 
-**Integration (Testcontainers PG 16.4-alpine)** :
+**Integration (Testcontainers PG 16.4-alpine + pgcrypto)** :
 
 - `postgres-tenant.repository.integration.spec.ts` — CRUD + constraints DB
-- `postgres-audit.repository.integration.spec.ts` — hash chain cohérence sur 10 inserts séquentiels, concurrent insert reject (serializable)
+- `audit-trigger.integration.spec.ts` — **ADR-0011** :
+  - Trigger calcule `curr_hash` et `prev_hash` correctement sur 100 inserts séquentiels
+  - Tentative d'INSERT avec `curr_hash` pré-renseigné → `RAISE EXCEPTION`
+  - Transactions concurrentes (10 parallèles) en SERIALIZABLE → soit COMMIT succès, soit `serialization_failure` + retry OK ; aucun fork de chaîne
+  - `verify_audit_chain()` retourne `is_valid=true` sur toute la séquence
+  - Insertion malicieuse via SQL direct qui fait `UPDATE audit_log SET payload = ...` → `permission denied` (grant strict)
 - `postgres-outbox.repository.integration.spec.ts` — publish pending, retry on failure
-- `admin-tenants.e2e.spec.ts` — Fastify + NestJS testing module + Testcontainers PG — HTTP complet (auth, validation, CRUD, audit side-effect)
+- `admin-tenants.e2e.spec.ts` — Fastify + NestJS testing module + Testcontainers PG — HTTP complet (auth timingSafeEqual, validation, CRUD, audit side-effect)
 - `nexus-info.e2e.spec.ts` — GET /nexus/cellule-info + readiness checks (Redis/NATS down → degraded)
 
 **Grants PG test** :
@@ -516,9 +598,16 @@ Tous les événements auth 401/403 sur `/admin/*` sont loggés au niveau `warn` 
 
 **Integration (Testcontainers PG + Redis 7.4.1-alpine)** :
 
-- `redis-tenant-cache.integration.spec.ts` — cache hit/miss/TTL expiry
+- `redis-tenant-cache.integration.spec.ts` — cache hit/miss/TTL expiry + **ADR-0012 HMAC** :
+  - Write entry → sig correct, read retourne data
+  - Manuel tamper Redis (corrompre payload via `redis-cli SET`) → read détecte sig mismatch, traite comme MISS, log warn, métrique incrémentée
+  - Clé HMAC différente entre write et read → MISS attendu
 - `postgres-tenant-registry.reader.integration.spec.ts` — grant `cell_router_ro` SELECT only, tentative INSERT → permission denied
 - `proxy.e2e.spec.ts` — lancer un mock service aval (supertest ou fastify mock) + Cell Router + Testcontainers PG + Redis, prouver forward + header injection
+- `tenant-context.guard.prod-mode.integration.spec.ts` — avec `NODE_ENV=production` :
+  - `x-tenant-id-debug` présent → 401 rejeté
+  - Pas de JWT, pas de header → 401 rejeté
+  - Aucun chemin d'acceptation du header debug ne doit exister
 
 **Load smoke (facultatif V1)** :
 
@@ -535,21 +624,22 @@ Tous les événements auth 401/403 sur `/admin/*` sont loggés au niveau `warn` 
 
 ### 8.1 Variables d'environnement
 
-| Variable                      | Service       | Required | Description                                                                        |
-| ----------------------------- | ------------- | -------- | ---------------------------------------------------------------------------------- |
-| `NODE_ENV`                    | both          | yes      | development / test / production                                                    |
-| `SERVICE_NAME`                | both          | yes      | `control-plane` ou `cell-router`                                                   |
-| `SERVICE_PORT`                | both          | yes      | Port HTTP (3001 control-plane, 3000 cell-router)                                   |
-| `SERVICE_VERSION`             | both          | yes      | SemVer FARO de ce binaire                                                          |
-| `CELL_ID`                     | both          | yes      | Identifiant de la cellule (`cell-local-dev` en dev)                                |
-| `LOG_LEVEL`                   | both          | no       | Défaut `info`                                                                      |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | both          | no       | Collector OTel                                                                     |
-| `ADMIN_API_KEY`               | control-plane | yes      | 32+ chars random. En prod via K8s Secret.                                          |
-| `CONTROL_PLANE_DATABASE_URL`  | control-plane | yes      | postgres://control_plane_app:\*\*\*@host/faro_control_plane                        |
-| `CELL_ROUTER_DATABASE_URL`    | cell-router   | yes      | postgres://cell_router_ro:\*\*\*@host/faro_control_plane (même DB, rôle différent) |
-| `REDIS_URL`                   | cell-router   | yes      | redis://host:port/db                                                               |
-| `NATS_URL`                    | control-plane | yes      | nats://host:4222                                                                   |
-| `INTERNAL_SERVICES_*`         | cell-router   | yes      | Map service name → URL. V1: `INTERNAL_SERVICES_TEMPLATE=http://_template:3099`     |
+| Variable                      | Service       | Required | Description                                                                                           |
+| ----------------------------- | ------------- | -------- | ----------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                    | both          | yes      | development / test / production                                                                       |
+| `SERVICE_NAME`                | both          | yes      | `control-plane` ou `cell-router`                                                                      |
+| `SERVICE_PORT`                | both          | yes      | Port HTTP (3001 control-plane, 3000 cell-router)                                                      |
+| `SERVICE_VERSION`             | both          | yes      | SemVer FARO de ce binaire                                                                             |
+| `CELL_ID`                     | both          | yes      | Identifiant de la cellule (`cell-local-dev` en dev)                                                   |
+| `LOG_LEVEL`                   | both          | no       | Défaut `info`                                                                                         |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | both          | no       | Collector OTel                                                                                        |
+| `ADMIN_API_KEY`               | control-plane | yes      | 32+ bytes random hex (`openssl rand -hex 32`). En prod via K8s Secret. Comparé via `timingSafeEqual`. |
+| `CONTROL_PLANE_DATABASE_URL`  | control-plane | yes      | postgres://control_plane_app:\*\*\*@host/faro_control_plane                                           |
+| `CELL_ROUTER_DATABASE_URL`    | cell-router   | yes      | postgres://cell_router_ro:\*\*\*@host/faro_control_plane (même DB, rôle différent)                    |
+| `REDIS_URL`                   | cell-router   | yes      | redis://host:port/db                                                                                  |
+| `CELL_ROUTER_CACHE_HMAC_KEY`  | cell-router   | yes      | 32+ bytes random hex (`openssl rand -hex 32`). Signe/vérifie les payloads cache (ADR-0012).           |
+| `NATS_URL`                    | control-plane | yes      | nats://host:4222                                                                                      |
+| `INTERNAL_SERVICES_*`         | cell-router   | yes      | Map service name → URL. V1: `INTERNAL_SERVICES_TEMPLATE=http://_template:3099`                        |
 
 ### 8.2 Docker Compose dev local
 
@@ -588,12 +678,19 @@ Ce pattern garantit que les mutations DB + publication NATS sont **cohérentes �
 
 ```typescript
 // dans CreateTenantCommand.execute
-await db.transaction().execute(async (trx) => {
+// Avec retry loop sur serialization_failure (40001) — max 5, backoff 10→160ms
+await runInSerializableTxn(db, async (trx) => {
   const tenant = await tenantRepo.create(trx, dto);
+  // auditService.record NE calcule PAS le hash — le trigger PG s'en occupe (ADR-0011)
   await auditService.record(trx, {
     action: 'tenant.created',
+    actor_id: actor.id,
+    actor_type: actor.type,
+    resource_type: 'tenant',
     resource_id: tenant.id,
     payload: tenant,
+    cell_id: CELL_ID,
+    // curr_hash et prev_hash omis volontairement — trigger les remplit
   });
   await outboxRepo.enqueue(trx, {
     event_id: randomUUID(),
@@ -634,58 +731,64 @@ for (const event of pending) {
 
 ## 10. Décisions volontairement simples (différées à plans ultérieurs)
 
-| Décision                      | Simplification V1                                                                     | Amélioration prévue                                |
-| ----------------------------- | ------------------------------------------------------------------------------------- | -------------------------------------------------- |
-| JWT auth                      | Stub : tenant_id lu depuis header `x-tenant-id-debug` en dev, claim non vérifié en V1 | Plan 4 : identity-svc vérifie JWT via JWKS         |
-| mTLS inter-service            | HTTP cleartext                                                                        | Plan 11 : SPIFFE/SPIRE (ADR-0007)                  |
-| Admin auth                    | Static API key env                                                                    | Plan 4+ : admin-gateway avec user DB + JWT admin   |
-| Audit hash chain verification | Structure présente, computation à l'insert ; pas de job de vérification live          | Plan 11 : job périodique + alerting                |
-| Outbox dedup                  | Côté consumer (idempotence via event_id)                                              | Plan 11 : exactly-once via JetStream deduplication |
-| Rate limiting                 | Aucun V1                                                                              | Plan 11 : par tenant, per-endpoint                 |
-| cell_registry multi-row       | 1 row self-ref                                                                        | Non-applicable (multi-cellules = NEXUS, pas FARO)  |
+| Décision                | Simplification V1                                                                                                                                     | Amélioration prévue                                |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| JWT auth                | Stub : `DevTenantContextGuard` accepte `x-tenant-id-debug` en `NODE_ENV=development`. En prod le Guard rejète activement tout header debug (ADR-0008) | Plan 4 : identity-svc vérifie JWT via JWKS         |
+| mTLS inter-service      | HTTP cleartext                                                                                                                                        | Plan 11 : SPIFFE/SPIRE (ADR-0007)                  |
+| Admin auth              | Static API key env + `timingSafeEqual` (CONVENTIONS.md)                                                                                               | Plan 4+ : admin-gateway avec user DB + JWT admin   |
+| Audit hash chain        | Computation via trigger PG + SERIALIZABLE (ADR-0011), vérification `verify_audit_chain()` manuelle                                                    | Plan 11 : job cron + alerting automatique          |
+| Cache Redis intégrité   | HMAC-SHA256 sign/verify (ADR-0012)                                                                                                                    | Plan 11+ : rotation clé programmée / grace period  |
+| Outbox dedup            | Côté consumer (idempotence via event_id)                                                                                                              | Plan 11 : exactly-once via JetStream deduplication |
+| Rate limiting           | Aucun V1                                                                                                                                              | Plan 11 : par tenant, per-endpoint                 |
+| cell_registry multi-row | 1 row self-ref                                                                                                                                        | Non-applicable (multi-cellules = NEXUS, pas FARO)  |
 
 ---
 
 ## 11. Estimation Plan 3
 
-**Tasks attendues : ~25**
+**Tasks attendues : ~28**
 
-- Task 1-2 : service-kit ZodValidationPipe + ServiceClient + OutboxService helpers (+ tests)
+- Task 1-2 : service-kit ZodValidationPipe + ServiceClient + OutboxService helpers + `SignedCache` (HMAC helper ADR-0012) + tests
 - Task 3 : Extension EventEnvelope avec cellId
 - Task 4 : Docker compose + init.sql 2 databases logiques + script make db-migrate
-- Task 5 : migrations control_plane schema (tenant_registry, cell_registry, audit_log, outbox_events, roles, grants)
+- Task 5 : migrations control_plane schema (tenant_registry, cell_registry, **audit_log + trigger compute_audit_hash + verify_audit_chain ADR-0011**, outbox_events, roles, grants, pgcrypto extension)
 - Task 6-7 : Control Plane scaffold (package.json, tsconfigs, module hexagonal skeleton)
 - Task 8 : Control Plane domain entities + unit tests
 - Task 9 : Control Plane ports + use cases (CreateTenant, UpdateTenant, ArchiveTenant, list, get) + unit tests
 - Task 10 : Control Plane infra persistence (Kysely adapters) + integration tests Testcontainers
-- Task 11 : Control Plane audit service + hash chain unit tests
+- Task 11 : Control Plane audit service (wrapper trigger PG, retry SERIALIZABLE, pas de calcul hash app-side) + audit-trigger.integration.spec.ts (ADR-0011)
 - Task 12 : Control Plane outbox repo + worker + integration test
-- Task 13 : Control Plane admin API HTTP (controller + DTO Zod + AdminAuthGuard) + e2e tests
+- Task 13 : Control Plane admin API HTTP (controller + DTO Zod + **AdminAuthGuard avec timingSafeEqual**) + e2e tests (dont test timing attack resistance)
 - Task 14 : Control Plane NEXUS contract endpoint + readiness checks
 - Task 15 : Cell Router scaffold + app.module
-- Task 16 : Cell Router TenantRegistryReader (port + postgres adapter read-only + Redis cache)
-- Task 17 : Cell Router proxy middleware + ServiceRouter + e2e tests forward vers mock service
-- Task 18 : Cell Router subscribe NATS tenant.\* → cache invalidation
+- Task 16 : Cell Router TenantRegistryReader (port + postgres adapter read-only + Redis cache **HMAC signé ADR-0012**)
+- Task 17 : Cell Router proxy middleware + ServiceRouter + **Guards composés selon NODE_ENV** (ProductionTenantContextGuard vs DevTenantContextGuard) + e2e tests forward vers mock service
+- Task 18 : Cell Router subscribe NATS tenant.\* → cache invalidation (avec HMAC re-sign au re-populate)
 - Task 19 : CI grants test (Testcontainer verification permissions)
-- Task 20 : Dockerfiles multi-stage pour les 2 services + CI build
-- Task 21 : README Control Plane
-- Task 22 : README Cell Router
-- Task 23 : Wire \_template à Cell Router via INTERNAL_SERVICES_TEMPLATE + smoke e2e
-- Task 24 : Update docs (architecture README, runbooks preliminary)
-- Task 25 : Validation + push
+- Task 20 : **Test sécurité strict prod mode** : CI runs e2e avec `NODE_ENV=production` et vérifie que tous les headers debug sont rejetés 401
+- Task 21 : Dockerfiles multi-stage pour les 2 services + CI build
+- Task 22 : README Control Plane
+- Task 23 : README Cell Router
+- Task 24 : Wire \_template à Cell Router via INTERNAL_SERVICES_TEMPLATE + smoke e2e
+- Task 25 : Update docs (architecture README, runbooks preliminary)
+- Task 26-28 : Validation + self-review spec vs implémentation + push
 
 ---
 
 ## 12. Risques et mitigations
 
-| Risque                                                                     | Probabilité                            | Impact                                          | Mitigation                                                                                                    |
-| -------------------------------------------------------------------------- | -------------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Hash chain incohérent sous charge concurrente                              | Moyen en V1 (peu de writes), élevé V2+ | Catastrophique (perte de l'audit trail)         | Transaction SERIALIZABLE + `SELECT ... FOR UPDATE` sur dernière row ; test de concurrence dans Plan 3         |
-| Cache Redis désync après un tenant mutation                                | Moyen                                  | Latence 30s avant visibilité                    | TTL + NATS invalidation ; si NATS down, TTL garantit cohérence eventual                                       |
-| `cell_router_ro` peut être utilisé par d'autres services si env var leakée | Faible                                 | Moyen (lecture seule, pas de mutation possible) | Secret management K8s en prod ; rotation mot de passe au redéploiement Plan 11                                |
-| Admin API key brute-force                                                  | Faible V1 (peu exposée)                | Élevé                                           | 32 char random + rate limit à Plan 11 + audit 401/403 dans les logs dès V1                                    |
-| Outbox worker en double (ex: crash + relance)                              | Faible                                 | Moyen (events publiés 2x)                       | event_id unique + consumers idempotents ; au pire cas at-least-once mais jamais perte                         |
-| cellId mal configuré au déploiement                                        | Faible                                 | Moyen (events attribués à mauvaise cellule)     | Validation Zod boot : CELL_ID non vide, format slug ; migration idempotente ; test e2e vérifie correspondance |
+| Risque                                                                     | Probabilité                         | Impact                                          | Mitigation                                                                                                          |
+| -------------------------------------------------------------------------- | ----------------------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Hash chain incohérent sous charge concurrente                              | **Faible** (enforcement DB trigger) | Catastrophique (perte de l'audit trail)         | ADR-0011 : trigger PG + SERIALIZABLE + retry loop. Impossible de forger côté app. Test concurrence 10 parallèles.   |
+| Admin API key timing attack                                                | **Faible** (mitigé)                 | Élevé                                           | `timingSafeEqual` (CONVENTIONS.md) + jamais de log de la clé + audit 401/403 ; rate limit Plan 11                   |
+| Redis compromis → cache poisoning                                          | **Faible** (mitigé)                 | Élevé (router pourrait forward vers attaquant)  | ADR-0012 : HMAC-SHA256 sur entries cache. Sig invalide = MISS + alerte métrique.                                    |
+| Debug header spoofé en production                                          | **Faible** (mitigé)                 | Catastrophique (impersonation tenant)           | `ProductionTenantContextGuard` rejette activement 401 ; DevGuard non-composé en prod ; test CI dédié Plan 3 Task 20 |
+| Cache Redis désync après un tenant mutation                                | Moyen                               | Latence 30s avant visibilité                    | TTL + NATS invalidation ; si NATS down, TTL garantit cohérence eventual                                             |
+| `cell_router_ro` peut être utilisé par d'autres services si env var leakée | Faible                              | Moyen (lecture seule, pas de mutation possible) | Secret management K8s en prod ; rotation mot de passe au redéploiement Plan 11                                      |
+| Admin API key brute-force                                                  | Faible V1 (peu exposée)             | Élevé                                           | 32 bytes random + rate limit à Plan 11 + audit 401/403 dans les logs dès V1                                         |
+| Outbox worker en double (ex: crash + relance)                              | Faible                              | Moyen (events publiés 2x)                       | event_id unique + consumers idempotents ; au pire cas at-least-once mais jamais perte                               |
+| cellId mal configuré au déploiement                                        | Faible                              | Moyen (events attribués à mauvaise cellule)     | Validation Zod boot : CELL_ID non vide, format slug ; migration idempotente ; test e2e vérifie correspondance       |
+| Clé HMAC cache leakée                                                      | Faible                              | Moyen (attacker peut forger cache entries)      | Secret K8s ; rotation prévue (Plan 11 grace period) ; compromis Redis seul ne suffit plus                           |
 
 ---
 
@@ -702,7 +805,11 @@ Plan 3 est considéré fait quand :
 - [ ] Tous les events NATS incluent `cellId`
 - [ ] Le hash chain audit est cohérent sur une séquence de 100 inserts en test
 - [ ] README pour chacun des 2 services documente env vars, endpoints, run local
-- [ ] Les 4 ADRs (0007-0010) sont respectés dans le code et testés où pertinent
+- [ ] Les 6 ADRs applicables (0006, 0007, 0008, 0009, 0010, 0011, 0012) sont respectés dans le code et testés où pertinent
+- [ ] `verify_audit_chain()` retourne toutes rows valides après 100 inserts séquentiels + 10 concurrents (ADR-0011)
+- [ ] Test CI `NODE_ENV=production` : header `x-tenant-id-debug` refusé avec 401 (jamais ignoré silencieusement)
+- [ ] Cache HMAC : tamper simulé dans Redis → MISS + log warn + metric incrementé (ADR-0012)
+- [ ] `AdminAuthGuard` utilise `timingSafeEqual` ; test `mismatch-byte-0` vs `mismatch-byte-last` ne diffère pas en timing observable (propriété en test, pas métrique)
 
 ---
 

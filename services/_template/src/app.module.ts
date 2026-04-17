@@ -7,6 +7,7 @@ import {
   ServiceLoggerModule,
   buildServiceConfigSchema,
 } from '@faro/service-kit';
+import { ExampleModule } from './infrastructure/http/example.module';
 
 const configSchema = buildServiceConfigSchema({
   DATABASE_URL: (z) => z.string().url(),
@@ -21,8 +22,7 @@ const configSchema = buildServiceConfigSchema({
       pretty: process.env.NODE_ENV !== 'production',
     }),
     ServiceHealthModule,
-    // ExampleModule is added in Task 13 (infrastructure/http).
-    // Do NOT import it here — it does not exist yet and would break compilation.
+    ExampleModule,
   ],
   providers: [
     {

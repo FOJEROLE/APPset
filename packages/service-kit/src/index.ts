@@ -18,3 +18,5 @@ export {
   type ServiceHealthModuleOptions,
 } from './health/health.module';
 export { bootstrapOtel, type OtelBootstrapOptions } from './observability/otel.bootstrap';
+export { AuthGuard } from './guards/auth.guard';
+export { TenantGuard } from './guards/tenant.guard';

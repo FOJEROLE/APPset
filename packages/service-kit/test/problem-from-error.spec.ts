@@ -64,4 +64,22 @@ describe('problemFromError', () => {
     expect(p.instance).toBe('/api/thing');
     expect(p.traceId).toBe('trace-xyz');
   });
+
+  it('maps HttpException with plain-string body to title-only Problem', () => {
+    const exc = new HttpException('Unprocessable', 422);
+    const p = problemFromError(exc, {});
+    expect(p.status).toBe(422);
+    expect(p.title).toBe('Unprocessable');
+    expect(p.detail).toBeUndefined();
+    expect(p.errors).toBeUndefined();
+  });
+
+  it('maps HttpException with object body lacking message to title-only Problem', () => {
+    const exc = new HttpException({ error: 'Gone', statusCode: 410 }, 410);
+    const p = problemFromError(exc, {});
+    expect(p.status).toBe(410);
+    expect(p.title).toBe('Gone');
+    expect(p.detail).toBeUndefined();
+    expect(p.errors).toBeUndefined();
+  });
 });

@@ -11,11 +11,12 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && node scripts/gen-cjs-shim.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.build.json",
     "test": "jest",
     "test:unit": "jest",

@@ -27,11 +27,15 @@ Voir [`decisions/0000-template.md`](decisions/0000-template.md).
 
 ## Décisions enregistrées
 
-| #   | Titre                                                                              | Status   |
-| --- | ---------------------------------------------------------------------------------- | -------- |
-| 001 | [TypeScript full-stack](decisions/0001-typescript-fullstack.md)                    | accepted |
-| 002 | [Monorepo Turborepo](decisions/0002-turborepo-monorepo.md)                         | accepted |
-| 003 | [pnpm comme package manager](decisions/0003-pnpm-package-manager.md)               | accepted |
-| 004 | [Hexagonal Architecture](decisions/0004-hexagonal-architecture.md)                 | accepted |
-| 005 | [Docker Compose local](decisions/0005-docker-compose-local-dev.md)                 | accepted |
-| 006 | [PostgreSQL Row Level Security](decisions/0006-postgresql-rls-tenant-isolation.md) | accepted |
+| #   | Titre                                                                                   | Status   |
+| --- | --------------------------------------------------------------------------------------- | -------- |
+| 001 | [TypeScript full-stack](decisions/0001-typescript-fullstack.md)                         | accepted |
+| 002 | [Monorepo Turborepo](decisions/0002-turborepo-monorepo.md)                              | accepted |
+| 003 | [pnpm comme package manager](decisions/0003-pnpm-package-manager.md)                    | accepted |
+| 004 | [Hexagonal Architecture](decisions/0004-hexagonal-architecture.md)                      | accepted |
+| 005 | [Docker Compose local](decisions/0005-docker-compose-local-dev.md)                      | accepted |
+| 006 | [PostgreSQL Row Level Security](decisions/0006-postgresql-rls-tenant-isolation.md)      | accepted |
+| 007 | [mTLS + Service Identity (Zero-Trust interne)](decisions/0007-mtls-service-identity.md) | accepted |
+| 008 | [Runtime schema validation (Zod)](decisions/0008-runtime-schema-validation-zod.md)      | accepted |
+| 009 | [Cell Router strictement read-only](decisions/0009-cell-router-read-only.md)            | accepted |
+| 010 | [Audit log immuable avec hash chain](decisions/0010-audit-log-immutable.md)             | accepted |

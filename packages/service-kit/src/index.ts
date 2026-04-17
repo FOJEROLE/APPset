@@ -5,5 +5,6 @@ export {
   parseServiceConfig,
   type BaseServiceConfig,
   type ServiceConfigExtensions,
+  type InferServiceConfig,
 } from './config/config.schema';
 export { ServiceConfigModule, SERVICE_CONFIG } from './config/config.module';

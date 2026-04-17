@@ -1,5 +1,4 @@
 import { DynamicModule, Global, Module } from '@nestjs/common';
-import { ConfigModule as NestConfigModule } from '@nestjs/config';
 import type { z } from 'zod';
 import { parseServiceConfig } from './config.schema';
 
@@ -7,7 +6,11 @@ export const SERVICE_CONFIG = Symbol('SERVICE_CONFIG');
 
 export interface ServiceConfigModuleOptions<TSchema extends z.ZodTypeAny> {
   schema: TSchema;
-  /** Optional env source — defaults to process.env. Useful in tests. */
+  /**
+   * @internal Test-only override of env source. DO NOT use in production code —
+   * production services should rely on `process.env` (the default).
+   * Defaults to `process.env`.
+   */
   env?: Record<string, unknown>;
 }
 
@@ -18,12 +21,11 @@ export class ServiceConfigModule {
   static forRoot<TSchema extends z.ZodTypeAny>(
     options: ServiceConfigModuleOptions<TSchema>,
   ): DynamicModule {
-    const parsed = parseServiceConfig(options.schema, options.env ?? process.env);
+    const parsed = Object.freeze(parseServiceConfig(options.schema, options.env ?? process.env));
     return {
       module: ServiceConfigModule,
-      imports: [NestConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true })],
       providers: [{ provide: SERVICE_CONFIG, useValue: parsed }],
-      exports: [NestConfigModule, SERVICE_CONFIG],
+      exports: [SERVICE_CONFIG],
     };
   }
 }

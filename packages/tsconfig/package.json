@@ -1,0 +1,13 @@
+{
+  "name": "@faro/tsconfig",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "files": [
+    "base.json",
+    "service.json"
+  ],
+  "publishConfig": {
+    "access": "restricted"
+  }
+}

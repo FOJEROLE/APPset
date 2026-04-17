@@ -26,6 +26,7 @@
     "fastify": "5.1.0",
     "kysely": "0.27.4",
     "pg": "8.13.1",
+    "nestjs-pino": "4.1.0",
     "reflect-metadata": "0.2.2",
     "rxjs": "7.8.1"
   },

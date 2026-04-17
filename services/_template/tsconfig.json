@@ -5,7 +5,8 @@
   "extends": "@faro/tsconfig/service.json",
   "compilerOptions": {
     "outDir": "./dist",
-    "rootDir": "./src"
+    "rootDir": "./src",
+    "types": ["node", "jest"]
   },
   "include": ["src/**/*", "test/**/*", "jest.config.ts", "jest.integration.config.ts"],
   "exclude": ["node_modules", "dist"]

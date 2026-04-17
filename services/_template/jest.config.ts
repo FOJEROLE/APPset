@@ -17,6 +17,7 @@ const config: Config = {
           emitDecoratorMetadata: true,
           esModuleInterop: true,
           target: 'ES2022',
+          types: ['node', 'jest'],
         },
       },
     ],

@@ -17,3 +17,4 @@ export {
   READINESS_INDICATORS,
   type ServiceHealthModuleOptions,
 } from './health/health.module';
+export { bootstrapOtel, type OtelBootstrapOptions } from './observability/otel.bootstrap';

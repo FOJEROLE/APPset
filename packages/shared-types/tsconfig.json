@@ -1,3 +1,6 @@
+// This tsconfig is for ESLint (projectService) and IDE tooling only.
+// For builds and typecheck, use tsconfig.build.json (see package.json scripts).
+// Running `tsc -p tsconfig.json` directly will fail because test/ is outside rootDir.
 {
   "extends": "@faro/tsconfig/base.json",
   "compilerOptions": {

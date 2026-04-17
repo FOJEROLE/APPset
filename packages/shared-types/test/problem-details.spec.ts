@@ -42,4 +42,27 @@ describe('ProblemDetails (RFC 7807)', () => {
     expect(p.detail).toBe('Resource X does not exist');
     expect(p.traceId).toBe('abc123');
   });
+
+  it('createProblem preserves errors array', () => {
+    const p = createProblem({
+      title: 'Validation failed',
+      status: 422,
+      errors: [
+        { field: 'email', message: 'must be valid' },
+        { field: 'age', message: 'must be positive' },
+      ],
+    });
+    expect(p.errors).toHaveLength(2);
+    expect(p.errors?.[0]?.field).toBe('email');
+  });
+});
+
+describe('isProblem edge cases', () => {
+  it('isProblem rejects values with wrong-typed required fields', () => {
+    expect(isProblem({ type: 1, title: 'x', status: 200 })).toBe(false);
+    expect(isProblem({ type: 'x', title: 1, status: 200 })).toBe(false);
+    expect(isProblem({ type: 'x', title: 'x', status: '200' })).toBe(false);
+    expect(isProblem({ type: 'x', title: 'x', status: NaN })).toBe(false);
+    expect(isProblem({ type: 'x', title: 'x', status: Infinity })).toBe(false);
+  });
 });

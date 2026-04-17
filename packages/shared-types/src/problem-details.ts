@@ -2,6 +2,13 @@
  * RFC 7807 Problem Details for HTTP APIs.
  * https://datatracker.ietf.org/doc/html/rfc7807
  */
+
+/** Structured field-level error used inside Problem.errors (Faro extension). */
+export interface ErrorDetail {
+  readonly field: string;
+  readonly message: string;
+}
+
 export interface Problem {
   /** URI reference identifying the problem type. "about:blank" if none. */
   readonly type: string;
@@ -16,7 +23,7 @@ export interface Problem {
   /** OpenTelemetry trace ID for cross-service correlation (Faro extension). */
   readonly traceId?: string;
   /** Structured field-level errors (Faro extension, optional). */
-  readonly errors?: readonly { readonly field: string; readonly message: string }[];
+  readonly errors?: readonly ErrorDetail[];
 }
 
 export interface CreateProblemInput {
@@ -26,7 +33,7 @@ export interface CreateProblemInput {
   readonly detail?: string;
   readonly instance?: string;
   readonly traceId?: string;
-  readonly errors?: readonly { readonly field: string; readonly message: string }[];
+  readonly errors?: readonly ErrorDetail[];
 }
 
 export function createProblem(input: CreateProblemInput): Problem {
@@ -45,5 +52,10 @@ export function createProblem(input: CreateProblemInput): Problem {
 export function isProblem(value: unknown): value is Problem {
   if (typeof value !== 'object' || value === null) return false;
   const v = value as Record<string, unknown>;
-  return typeof v.type === 'string' && typeof v.title === 'string' && typeof v.status === 'number';
+  return (
+    typeof v.type === 'string' &&
+    typeof v.title === 'string' &&
+    typeof v.status === 'number' &&
+    Number.isFinite(v.status)
+  );
 }

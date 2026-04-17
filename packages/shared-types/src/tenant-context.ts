@@ -10,7 +10,7 @@ export interface TenantContext {
   readonly roles: readonly string[];
 }
 
-/** Minimal identifier type for tenant references. UUID v4. */
+/** Minimal identifier type for tenant references. RFC 4122 UUID (any version). */
 export type TenantId = string & { readonly __brand: 'TenantId' };
 
 export function asTenantId(value: string): TenantId {
